@@ -1,0 +1,61 @@
+package com.elcoxie.backend_tienda.controller;
+
+import com.elcoxie.backend_tienda.security.JwtResponse;
+import com.elcoxie.backend_tienda.security.JwtTokenProvider;
+import com.elcoxie.backend_tienda.security.LoginRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/auth")
+@CrossOrigin(origins = "http://localhost:5173")
+public class AuthController {
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtTokenProvider jwtTokenProvider;
+
+    public AuthController(AuthenticationManager authenticationManager,
+                          JwtTokenProvider jwtTokenProvider) {
+        this.authenticationManager = authenticationManager;
+        this.jwtTokenProvider = jwtTokenProvider;
+    }
+
+    // 👇 OJO: SIN @PreAuthorize aquí
+    @PostMapping("/login")
+    public ResponseEntity<JwtResponse> login(@RequestBody LoginRequest loginRequest) {
+        // 1. Autenticar usuario (admin / cliente)
+        Authentication authToken = new UsernamePasswordAuthenticationToken(
+                loginRequest.getUsername(),
+                loginRequest.getPassword()
+        );
+
+        Authentication auth = authenticationManager.authenticate(authToken);
+
+        // 2. Sacar UserDetails y roles
+        UserDetails userDetails = (UserDetails) auth.getPrincipal();
+
+        String token = jwtTokenProvider.generateToken(userDetails);
+
+        List<String> roles = userDetails.getAuthorities()
+                .stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+
+        JwtResponse response = new JwtResponse(
+                token,
+                userDetails.getUsername(),
+                roles
+        );
+
+        return ResponseEntity.ok(response);
+    }
+}
+
+
